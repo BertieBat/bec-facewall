@@ -3,7 +3,7 @@
    Plugin Name: BEC FaceWall
    Plugin URI: https://github.com/BertieBat/bec-facewall 
    description: Displays a custom grid facewall of active members from a CiviCRM database on Wordpress
-   Version: 1.1.16
+   Version: 1.1.17
    Author: Henry Bennett
    Author URI: https://github.com/speleo
    
@@ -16,8 +16,7 @@ defined( 'ABSPATH' ) || exit;
  * generating an expensive member grid in wp-admin.
  *
  * Diagnostics, Photo Repair and Shortcodes register their own submenus.
- * Poster generation remains admin-only and unchanged; the three obsolete
- * poster navigation links are intentionally not registered.
+ * Posters has one administrator-only submenu for all supported formats.
  */
 function facewall_menu() {
     add_menu_page(
@@ -27,10 +26,16 @@ function facewall_menu() {
 }
 add_action('admin_menu', 'facewall_menu');
 
+function facewall_register_posters_menu() {
+    add_submenu_page('facewall_plugin', 'FaceWall Posters', 'Posters',
+        'manage_options', 'facewall_posters', 'facewall_admin_posters_page');
+}
+add_action('admin_menu', 'facewall_register_posters_menu', 20);
+
 /**
  * WordPress inserts the parent page as an extra "FaceWall" submenu when the
  * first child is registered. Remove only that duplicate after all modules
- * have registered; retain Diagnostics, Photo Repair and Shortcodes.
+ * have registered; retain Diagnostics, Photo Repair, Shortcodes and Posters.
  * The parent slug is kept for existing bookmarks and plugin compatibility.
  */
 function facewall_remove_redundant_admin_submenu() {
@@ -89,17 +94,44 @@ function admin_current_list(){
  * Display an administrator-only link. Stream the PDF from admin-post.php before
  * any wp-admin HTML headers are sent, with a nonce to prevent CSRF.
  */
-function facewall_admin_poster_page($sheet_size) {
-    if (!current_user_can('manage_options')) {
-        wp_die('You do not have permission to download this poster.');
-    }
-    $download_url = wp_nonce_url(
+function facewall_poster_download_url($sheet_size) {
+    return wp_nonce_url(
         add_query_arg([
             'action' => 'facewall_download_poster',
             'size' => $sheet_size,
         ], admin_url('admin-post.php')),
         'facewall_download_poster'
     );
+}
+
+function facewall_admin_posters_page() {
+    if (!current_user_can('manage_options')) {
+        wp_die('You do not have permission to download this poster.');
+    }
+    echo '<div class="wrap"><h1>FaceWall Posters</h1>'
+        . '<p>Download a landscape PDF of consenting FaceWall members. '
+        . 'RA and SRA sheets include crop marks for trimming to A0 or A1.</p>'
+        . '<table class="widefat striped" style="max-width:720px"><thead><tr>'
+        . '<th scope="col">Format</th><th scope="col">Sheet size (mm)</th>'
+        . '<th scope="col">Trim size</th><th scope="col">Download</th></tr></thead><tbody>';
+    foreach (facewall_poster_formats() as $size => $format) {
+        echo '<tr><th scope="row">' . esc_html($size) . '</th><td>'
+            . esc_html($format['height'] . ' × ' . $format['width']) . '</td><td>'
+            . esc_html($size === $format['trim'] ? 'None' : $format['trim'])
+            . '</td><td><a class="button" href="' . esc_url(facewall_poster_download_url($size))
+            . '">Download ' . esc_html($size) . ' PDF</a></td></tr>';
+    }
+    echo '</tbody></table></div>';
+}
+
+function facewall_admin_poster_page($sheet_size) {
+    if (!current_user_can('manage_options')) {
+        wp_die('You do not have permission to download this poster.');
+    }
+    if (!facewall_poster_format_is_supported($sheet_size)) {
+        wp_die('Invalid FaceWall poster size.');
+    }
+    $download_url = facewall_poster_download_url($sheet_size);
     echo '<div class="wrap"><h1>FaceWall ' . esc_html($sheet_size)
         . ' poster</h1><p>Downloads include only consenting FaceWall members.</p>'
         . '<p><a class="button button-primary" href="' . esc_url($download_url)
@@ -122,8 +154,8 @@ function facewall_handle_poster_download() {
     }
     check_admin_referer('facewall_download_poster');
     $size = isset($_GET['size']) && is_string($_GET['size'])
-        ? strtoupper(sanitize_key(wp_unslash($_GET['size']))) : '';
-    if (!in_array($size, ['A1', 'RA1', 'SRA1'], true)) {
+        ? strtoupper(wp_unslash($_GET['size'])) : '';
+    if (!facewall_poster_format_is_supported($size)) {
         wp_die('Invalid FaceWall poster size.');
     }
     create_poster('', $size);

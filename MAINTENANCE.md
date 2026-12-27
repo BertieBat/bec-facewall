@@ -17,11 +17,11 @@ Origin should point to BertieBat/bec-facewall using the existing authenticated t
 
 ### Verification checklist
 
-- BEC FaceWall opens Diagnostics; Diagnostics, Shortcodes and Photo Repair work. The old preview and poster menu entries are retired.
+- BEC FaceWall opens Diagnostics; Diagnostics, Shortcodes, Photo Repair and Posters work. The old preview and individual poster menu entries remain retired.
 - Check current, grace, LYBNTY, life, student/under-30, probationary, joint (both sections), historical text/grid and officer/year views, expected counts, year="current", AGM rollover, historic dates and prorata fees.
 - Check consent, both joint partners, placeholders, image fallbacks, hover/focus history, mobile/touch layout (1, 2, 5, 6 and 11 cards), year headings and footer.
 - Check sticky Colibri navigation on ordinary and FaceWall pages. Theme menu colours belong in WordPress Additional CSS.
-- Where affected, verify the existing administrator-only nonce-protected A1/RA1/SRA1 poster download flow (not retired menu links); consenting members only, streamed PDFs rather than public files.
+- Verify BEC FaceWall → Posters: all six A0/RA0/SRA0/A1/RA1/SRA1 landscape PDF downloads, correct sheet dimensions, trim marks on RA/SRA, readable names, and consenting members only. Downloads must remain administrator-only, nonce-protected and streamed rather than public files. After confirming the new screen works on the live site, deactivate any legacy WPCode poster snippets; do not remove unrelated snippets.
 - Check schedules and PHP logs. Do not rebuild reporting data merely to deploy PHP-only or documentation-only changes.
 
 ## Reporting rebuild and diagnostics
