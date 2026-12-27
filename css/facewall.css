@@ -157,3 +157,47 @@
  * keyboard focus via tabindex=0, so a tap or keyboard focus reveals the
  * overlay without placing the text above the photo.
  */
+
+.facewall-display.facewall-posters .facewall-poster-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 175px), 1fr));
+  gap: 1rem;
+  margin-bottom: 1.5rem;
+}
+
+.facewall-display.facewall-posters .facewall-poster-card {
+  border: 1px solid #aaa;
+  border-radius: .5rem;
+  padding: 1rem;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.facewall-display.facewall-posters .facewall-poster-card h3 {
+  margin: 0 0 .5rem;
+}
+
+.facewall-display.facewall-posters .facewall-poster-card p {
+  margin: 0 0 .6rem;
+}
+
+.facewall-display.facewall-posters .facewall-poster-download {
+  display: block;
+  margin-top: auto;
+  padding: .6rem .8rem;
+  border-radius: .3rem;
+  background: #245687;
+  color: #fff !important;
+  text-decoration: none;
+  font-weight: 600;
+}
+
+.facewall-display.facewall-posters .facewall-poster-download:hover,
+.facewall-display.facewall-posters .facewall-poster-download:focus-visible {
+  background: #163e66;
+  color: #fff !important;
+  text-decoration: underline;
+  outline-offset: 3px;
+}

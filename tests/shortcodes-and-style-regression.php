@@ -114,6 +114,7 @@ assert_shortcodes(strpos($html, '[facewall]') !== false &&
     strpos($html, 'scope=&quot;officer_grid_year&quot;') !== false &&
     strpos($html, 'year=&quot;current&quot;') !== false,
     'Shortcode reference omitted usage examples');
+assert_shortcodes(strpos($html, '[facewall_posters]') !== false, 'Frontend poster shortcode is missing from the reference');
 assert_shortcodes(strpos($html, 'Specific numeric years are not supported') !== false,
     'Officer-grid year parameter behaviour is not explained');
 

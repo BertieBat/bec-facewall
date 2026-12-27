@@ -184,6 +184,9 @@ function facewall_shortcodes_admin_page() {
         echo '<td>' . esc_html($item['note']) . '</td></tr>';
     }
     echo '</tbody></table>';
+    echo '<h2>Membership posters</h2><p><code>[facewall_posters]</code> — '
+        . 'six PDF download options for signed-in current BEC members and administrators. '
+        . 'Exclude the page from shared page/CDN caching.</p>';
     echo '<p><strong>Note:</strong> The legacy <code>membership_fees</code> scope is inactive '
         . 'in this plugin; its fee display is maintained separately in WPCode and is therefore '
         . 'not listed as an available shortcode.</p>';
