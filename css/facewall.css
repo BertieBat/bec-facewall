@@ -158,46 +158,223 @@
  * overlay without placing the text above the photo.
  */
 
+.facewall-display.facewall-posters {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif !important;
+  font-size: 14px;
+  line-height: 1.45;
+  color: #171717;
+}
+
+.facewall-display.facewall-posters .facewall-poster-intro {
+  font: inherit !important;
+  margin: 0 0 12px !important;
+}
+
+.facewall-display.facewall-posters .facewall-poster-panel {
+  border: 1px solid #e4e4e4;
+  border-radius: 12px;
+  padding: 16px;
+  background: #fff;
+}
+
+.facewall-display.facewall-posters .facewall-poster-section-title {
+  font: 600 18px/1.35 -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif !important;
+  color: #171717 !important;
+  text-transform: none !important;
+  letter-spacing: normal !important;
+  margin: 0 0 16px !important;
+}
+
 .facewall-display.facewall-posters .facewall-poster-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 175px), 1fr));
-  gap: 1rem;
-  margin-bottom: 1.5rem;
+  gap: 8px;
+  margin: 0 0 20px !important;
+}
+
+.facewall-display.facewall-posters .facewall-poster-grid:last-child {
+  margin-bottom: 0 !important;
 }
 
 .facewall-display.facewall-posters .facewall-poster-card {
-  border: 1px solid #aaa;
-  border-radius: .5rem;
-  padding: 1rem;
+  min-width: 0;
+  border: 1px solid #e0e0e0;
+  border-radius: 7px;
+  background: #fdfdfd;
+  padding: 12px;
   text-align: center;
   display: flex;
   flex-direction: column;
   align-items: center;
 }
 
-.facewall-display.facewall-posters .facewall-poster-card h3 {
-  margin: 0 0 .5rem;
+.facewall-display.facewall-posters .facewall-poster-preview {
+  position: relative;
+  width: 100%;
+  max-width: 194px;
+  aspect-ratio: 1.414 / 1;
+  background: #fff;
+  border: 2px solid #929292;
+  border-radius: 4px;
+  margin: 9px 0 22px;
+  overflow: hidden;
 }
 
-.facewall-display.facewall-posters .facewall-poster-card p {
-  margin: 0 0 .6rem;
+.facewall-display.facewall-posters .facewall-preview-title {
+  position: absolute;
+  left: 22%;
+  right: 22%;
+  top: 6%;
+  height: 5%;
+  background: #454545;
+}
+
+.facewall-display.facewall-posters .facewall-preview-grid {
+  position: absolute;
+  inset: 16% 5% 9%;
+  display: grid;
+  grid-template-columns: repeat(14, minmax(0, 1fr));
+  grid-template-rows: repeat(8, minmax(0, 1fr));
+  gap: 3px;
+}
+
+.facewall-display.facewall-posters .facewall-preview-grid > span {
+  display: block;
+  min-width: 0;
+  min-height: 0;
+  background: #a2aaa7;
+}
+
+.facewall-display.facewall-posters .facewall-preview-grid > span:nth-child(5n + 2) {
+  background: #788b98;
+}
+
+.facewall-display.facewall-posters .facewall-preview-grid > span:nth-child(7n + 3) {
+  background: #b4a38a;
+}
+
+.facewall-display.facewall-posters .facewall-preview-grid > span:nth-child(9n + 1) {
+  background: #657d8b;
+}
+
+.facewall-display.facewall-posters .facewall-preview-grid > span:nth-child(11n + 6) {
+  background: #c0c4c1;
+}
+
+.facewall-display.facewall-posters .facewall-preview-crop {
+  position: absolute;
+  width: 6%;
+  height: 8%;
+  border: 0 solid #656565;
+}
+
+.facewall-display.facewall-posters .facewall-preview-crop-tl {
+  top: 2%;
+  left: 2%;
+  border-top-width: 1px;
+  border-left-width: 1px;
+}
+
+.facewall-display.facewall-posters .facewall-preview-crop-tr {
+  top: 2%;
+  right: 2%;
+  border-top-width: 1px;
+  border-right-width: 1px;
+}
+
+.facewall-display.facewall-posters .facewall-preview-crop-bl {
+  bottom: 2%;
+  left: 2%;
+  border-bottom-width: 1px;
+  border-left-width: 1px;
+}
+
+.facewall-display.facewall-posters .facewall-preview-crop-br {
+  bottom: 2%;
+  right: 2%;
+  border-bottom-width: 1px;
+  border-right-width: 1px;
+}
+
+.facewall-display.facewall-posters .facewall-poster-format {
+  font: 600 18px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif !important;
+  color: #171717 !important;
+  text-transform: none !important;
+  letter-spacing: normal !important;
+  margin: 0 0 7px !important;
+}
+
+.facewall-display.facewall-posters .facewall-poster-dimensions,
+.facewall-display.facewall-posters .facewall-poster-trim {
+  font: 400 14px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif !important;
+  color: #666 !important;
+  margin: 0 0 6px !important;
 }
 
 .facewall-display.facewall-posters .facewall-poster-download {
-  display: block;
-  margin-top: auto;
-  padding: .6rem .8rem;
-  border-radius: .3rem;
+  display: flex !important;
+  width: 100%;
+  min-height: 36px;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin: auto 0 0 !important;
+  padding: 7px 10px !important;
+  border: 0;
+  border-radius: 6px;
   background: #245687;
   color: #fff !important;
-  text-decoration: none;
-  font-weight: 600;
+  text-decoration: none !important;
+  text-transform: none !important;
+  font: 600 14px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif !important;
+  letter-spacing: normal !important;
+}
+
+.facewall-display.facewall-posters .facewall-poster-download-icon {
+  position: relative;
+  width: 11px;
+  height: 12px;
+  flex: 0 0 11px;
+}
+
+.facewall-display.facewall-posters .facewall-poster-download-icon::before {
+  content: "";
+  position: absolute;
+  width: 6px;
+  height: 6px;
+  top: 1px;
+  left: 3px;
+  border-bottom: 1.5px solid currentColor;
+  border-right: 1.5px solid currentColor;
+  transform: rotate(45deg);
+}
+
+.facewall-display.facewall-posters .facewall-poster-download-icon::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 4px;
+  border: 1px solid currentColor;
+  border-top: 0;
+  border-radius: 0 0 2px 2px;
 }
 
 .facewall-display.facewall-posters .facewall-poster-download:hover,
 .facewall-display.facewall-posters .facewall-poster-download:focus-visible {
   background: #163e66;
   color: #fff !important;
-  text-decoration: underline;
+  text-decoration: underline !important;
   outline-offset: 3px;
+}
+
+@media (max-width: 600px) {
+  .facewall-display.facewall-posters .facewall-poster-panel {
+    padding: 10px;
+  }
+
+  .facewall-display.facewall-posters .facewall-poster-download {
+    min-height: 44px;
+  }
 }
