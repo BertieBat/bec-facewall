@@ -55,6 +55,9 @@ jobs:
           php tests/release-d-regression.php
           php tests/photo-repair-regression.php
           php tests/poster-photo-regression.php
+          for mode in preloaded bootstrap vendor fallback legacy-constant missing no-civi exception; do
+            php tests/pdf-loader-regression.php "$mode" || exit 1
+          done
           php tests/release-a-regression.php
 
   mariadb-integration:
