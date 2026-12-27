@@ -6,7 +6,7 @@
 error_reporting(E_ALL);
 define('ABSPATH', dirname(__DIR__) . '/');
 $mode = $argv[1] ?? '';
-$modes = ['preloaded', 'bootstrap', 'vendor', 'fallback', 'legacy-constant', 'missing', 'no-civi', 'exception'];
+$modes = ['preloaded', 'bootstrap', 'vendor', 'fallback', 'legacy-constant', 'missing', 'no-civi', 'exception', 'standard-no-bootstrap', 'autoload-exception', 'vendor-after-exception'];
 if (!in_array($mode, $modes, true)) {
     throw new RuntimeException('Unknown loader fixture');
 }
@@ -20,7 +20,7 @@ $GLOBALS['loader_root'] = $root;
 if (!in_array($mode, ['no-civi', 'legacy-constant'], true)) {
     function civicrm_initialize() {
         ++$GLOBALS['loader_boots'];
-        if ($GLOBALS['loader_mode'] === 'exception') {
+        if (in_array($GLOBALS['loader_mode'], ['exception', 'standard-no-bootstrap', 'vendor-after-exception'], true)) {
             throw new RuntimeException('Simulated CiviCRM failure');
         }
         if ($GLOBALS['loader_mode'] === 'bootstrap') {
@@ -39,7 +39,7 @@ if ($mode === 'preloaded') {
 if ($mode === 'legacy-constant') {
     define('CIVICRM_VERSION', 'test');
 }
-if (in_array($mode, ['vendor', 'fallback'], true)) {
+if (in_array($mode, ['vendor', 'fallback', 'vendor-after-exception'], true)) {
     class Civi {
         public static function paths() { return new self(); }
         public function getPath($alias) {
@@ -55,11 +55,22 @@ if (in_array($mode, ['vendor', 'fallback'], true)) {
     }
 }
 
+if ($mode === 'autoload-exception') {
+    spl_autoload_register(static function ($class) {
+        if ($class === 'TCPDF') {
+            throw new RuntimeException('Simulated broken autoloader');
+        }
+    });
+}
+
 $fixture = null;
 switch ($mode) {
     case 'bootstrap': $fixture = $root . '/autoload-tcpdf.php'; break;
+    case 'vendor-after-exception':
     case 'vendor': $fixture = $root . '/custom/vendor/tcpdf.php'; break;
     case 'legacy-constant':
+    case 'standard-no-bootstrap':
+    case 'autoload-exception':
     case 'fallback': $fixture = $root . '/civicrm/civicrm/vendor/tecnickcom/tcpdf/tcpdf.php'; break;
 }
 if ($fixture !== null) {
@@ -69,15 +80,15 @@ if ($fixture !== null) {
 require dirname(__DIR__) . '/includes/pdf.php';
 
 try {
-    $expected = in_array($mode, ['preloaded', 'bootstrap', 'vendor', 'fallback', 'legacy-constant'], true);
+    $expected = in_array($mode, ['preloaded', 'bootstrap', 'vendor', 'fallback', 'legacy-constant', 'standard-no-bootstrap', 'autoload-exception', 'vendor-after-exception'], true);
     if (facewall_load_tcpdf() !== $expected || class_exists('TCPDF', false) !== $expected) {
         throw new RuntimeException('Unexpected loader result: ' . $mode);
     }
-    $boots = in_array($mode, ['preloaded', 'no-civi', 'legacy-constant'], true) ? 0 : 1;
+    $boots = in_array($mode, ['preloaded', 'no-civi', 'legacy-constant', 'fallback', 'standard-no-bootstrap', 'autoload-exception'], true) ? 0 : 1;
     if ($GLOBALS['loader_boots'] !== $boots) {
         throw new RuntimeException('Unexpected CiviCRM bootstrap count: ' . $mode);
     }
-    $paths = in_array($mode, ['vendor', 'fallback'], true) ? 1 : 0;
+    $paths = in_array($mode, ['vendor', 'vendor-after-exception'], true) ? 1 : 0;
     if ($GLOBALS['loader_paths'] !== $paths) {
         throw new RuntimeException('Unexpected configured path lookup count: ' . $mode);
     }

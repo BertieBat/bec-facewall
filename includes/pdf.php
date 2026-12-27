@@ -2,57 +2,94 @@
 defined('ABSPATH') || exit;
 
 /**
- * Load CiviCRM's installed TCPDF without relying on WPCode or on an earlier
- * page request. Run only when a PDF is explicitly requested.
+ * Load the installed TCPDF library on demand. A failure in CiviCRM's
+ * web-request bootstrap or autoloader must not prevent a verified local
+ * copy being tried. Never load a path supplied in a download request.
  */
 function facewall_load_tcpdf() {
+    if (class_exists('TCPDF', false)) {
+        return true;
+    }
+
+    $attempts = [];
+    $record_failure = static function ($stage, Throwable $error) use (&$attempts) {
+        // Log stage and exception type only, not potentially private error
+        // messages, query text, request parameters or absolute paths.
+        $attempts[] = $stage . ':' . get_class($error);
+    };
+
     try {
         if (class_exists('TCPDF')) {
             return true;
         }
+        $attempts[] = 'autoload:not-loaded';
+    } catch (Throwable $error) {
+        $record_failure('autoload', $error);
+    }
 
-        // The admin-post endpoint does not necessarily bootstrap CiviCRM.
-        // The version constant is not proof that its autoloader is ready.
-        if (function_exists('civicrm_initialize')) {
-            civicrm_initialize();
-            if (class_exists('TCPDF')) {
-                return true;
-            }
-        } elseif (!defined('CIVICRM_VERSION')) {
-            return false;
-        }
-
-        // Prefer CiviCRM's configured vendor directory, including installs
-        // whose Composer dependencies live outside the default WP path.
-        if (class_exists('Civi')) {
+    if (!function_exists('civicrm_initialize') && !defined('CIVICRM_VERSION')) {
+        $attempts[] = 'civicrm:not-active';
+    } else {
+        // Try the standard CiviCRM vendor file before bootstrapping CiviCRM:
+        // poster rendering itself uses WordPress's existing DB connection.
+        // In particular, admin-post may not be a valid CiviCRM web route.
+        if (defined('WP_PLUGIN_DIR')) {
+            $path = WP_PLUGIN_DIR . '/civicrm/civicrm/vendor/tecnickcom/tcpdf/tcpdf.php';
             try {
-                $path = Civi::paths()->getPath('[civicrm.vendor]/tecnickcom/tcpdf/tcpdf.php');
-                if (is_string($path) && is_file($path) && is_readable($path)) {
+                if (is_file($path) && is_readable($path)) {
                     require_once $path;
-                    if (class_exists('TCPDF')) {
+                    if (class_exists('TCPDF', false)) {
                         return true;
                     }
+                    $attempts[] = 'standard:class-not-defined';
+                } else {
+                    $attempts[] = 'standard:missing-or-unreadable';
                 }
             } catch (Throwable $error) {
-                // Older/misconfigured path services may lack the vendor alias.
-                // Fall back to the standard installed WordPress dependency.
+                $record_failure('standard', $error);
+            }
+        } else {
+            $attempts[] = 'standard:plugin-directory-undefined';
+        }
+
+        // Non-standard installs may make TCPDF available only after booting
+        // CiviCRM or via its configured vendor path.
+        if (function_exists('civicrm_initialize')) {
+            try {
+                civicrm_initialize();
                 if (class_exists('TCPDF')) {
                     return true;
                 }
+                $attempts[] = 'bootstrap:not-loaded';
+            } catch (Throwable $error) {
+                $record_failure('bootstrap', $error);
             }
         }
 
-        if (defined('WP_PLUGIN_DIR')) {
-            $path = WP_PLUGIN_DIR . '/civicrm/civicrm/vendor/tecnickcom/tcpdf/tcpdf.php';
-            if (is_file($path) && is_readable($path)) {
-                require_once $path;
+        try {
+            if (class_exists('TCPDF', false)) {
+                return true;
             }
+            if (class_exists('Civi')) {
+                $path = Civi::paths()->getPath('[civicrm.vendor]/tecnickcom/tcpdf/tcpdf.php');
+                if (is_string($path) && is_file($path) && is_readable($path)) {
+                    require_once $path;
+                    if (class_exists('TCPDF', false)) {
+                        return true;
+                    }
+                    $attempts[] = 'vendor:class-not-defined';
+                } else {
+                    $attempts[] = 'vendor:missing-or-unreadable';
+                }
+            } else {
+                $attempts[] = 'vendor:path-service-unavailable';
+            }
+        } catch (Throwable $error) {
+            $record_failure('vendor', $error);
         }
-
-        return class_exists('TCPDF');
-    } catch (Throwable $error) {
-        // Missing/broken dependencies must produce the existing controlled
-        // PDF-unavailable message rather than a fatal error or partial PDF.
-        return false;
     }
+
+    error_log('FaceWall TCPDF loader [1.1.21; PHP ' . PHP_VERSION . '; ' . PHP_SAPI . ']: '
+        . implode(', ', $attempts));
+    return false;
 }
