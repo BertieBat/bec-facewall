@@ -24,6 +24,8 @@ Origin should point to BertieBat/bec-facewall using the existing authenticated t
 - Verify BEC FaceWall → Posters: all six A0/RA0/SRA0/A1/RA1/SRA1 landscape PDF downloads, correct sheet dimensions, trim marks on RA/SRA, readable names, and consenting members only. Downloads must remain restricted to administrators or authenticated, eligible current BEC members, nonce-protected and streamed rather than public files. The admin screen remains administrator-only. Replace the existing frontend Create Poster page content with `[facewall_posters]` in a Shortcode block; explicitly exclude its URL from page/CDN caching. Verify with an administrator, a linked current member, an expired/non-member account and a logged-out visitor, including direct download attempts. Once confirmed, deactivate the six legacy WPCode poster snippets and retire the intermediate pages; do not remove unrelated snippets.
 - Check schedules and PHP logs. Do not rebuild reporting data merely to deploy PHP-only or documentation-only changes.
 
+If a poster reports that TCPDF is unavailable, verify CiviCRM is active and its installed TCPDF dependency is present. FaceWall bootstraps CiviCRM on demand and resolves its configured vendor directory, falling back to the standard WordPress plugin path. It does not require WPCode snippets or install a second PDF library. Do not reactivate legacy poster snippets as a workaround.
+
 ## Reporting rebuild and diagnostics
 
 The facewall_cron event rebuilds four reporting tables in one InnoDB transaction under an advisory lock. Existing schedules are preserved; if absent, an administrator visit creates a weekly fallback starting one hour later. The retired direct PHP cron stub is not a supported execution method.
