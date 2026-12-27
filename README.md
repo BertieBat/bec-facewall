@@ -19,7 +19,7 @@ For operational guidance see [MAINTENANCE.md](MAINTENANCE.md).
   read-only poster audit reports how many eligible members have full-size or
   small cached photos, missing caches with originals available, or missing
   original CiviCRM files/references.
-- A1 / RA1 / SRA1 poster generation retains its administrator-only nonce-protected download handler; the old preview and poster menu entries are no longer registered.
+- **BEC FaceWall → Posters** — download landscape A0, RA0, SRA0, A1, RA1 and SRA1 membership PDFs using the administrator-only nonce-protected handler. RA/SRA sheets include crop marks for the matching A-series trim size. The old individual poster/preview menu entries remain retired.
 
 Public shortcode rendering never rebuilds membership data or creates files.
 

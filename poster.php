@@ -22,7 +22,7 @@ function create_poster($fw_title, $sheet_size, $variant = '')
 	if (!function_exists('current_user_can') || !current_user_can('manage_options')) {
 		wp_die('You do not have permission to create FaceWall posters.');
 	}
-	if (!in_array($sheet_size, ['A1', 'RA1', 'SRA1'], true)) {
+	if (!facewall_poster_format_is_supported($sheet_size)) {
 		wp_die('Invalid FaceWall poster size.');
 	}
 	global $wpdb;
@@ -37,7 +37,11 @@ function create_poster($fw_title, $sheet_size, $variant = '')
 
 	// create new PDF document
 	// $pdf = new TCPDF(PDF_PAGE_ORIENTATION, PDF_UNIT, PDF_PAGE_FORMAT, true, 'UTF-8', false);
-	$pdf = new TCPDF('L', PDF_UNIT, $sheet_size, true, 'UTF-8', false);
+	$formats = facewall_poster_formats();
+	$format = $formats[$sheet_size];
+	$trim = $formats[$format['trim']];
+	// Explicit millimetre dimensions avoid depending on TCPDF's named formats.
+	$pdf = new TCPDF('L', 'mm', [$format['width'], $format['height']], true, 'UTF-8', false);
 
 	// set document information
 	$pdf->setCreator(PDF_CREATOR);
@@ -59,44 +63,18 @@ function create_poster($fw_title, $sheet_size, $variant = '')
 
 // -------------------------------------------------------------------
 
-	/**
-	 *  We want to print A1 but with a printers bleed.  
-	 *  So we're going to set the page size to RA1 in the config file
-	 *
-	'A0'   => array( 1683.780,  2383.937), // = (  841 x 1189  ) mm  = ( 33.11 x 46.8 ) in
-	'A1'   => array( 1683.780,  2383.937), // = (  594 x 841  ) mm  = ( 23.39 x 33.11 ) in
-	'RA1'  => array( 1729.134,  2437.795), // = (  610 x 860  ) mm  = ( 24.02 x 33.86 ) in
-	'SRA1' => array( 1814.173,  2551.181), // = (  640 x 900  ) mm  = ( 25.20 x 35.43 ) in
-	**/
-
-	// add a page
 	$pdf->AddPage();
 
-	// get page measures from format name
-	// and convert it from units to mm (*25.4/72)
-	$pf = TCPDF_STATIC::getPageSizeFromFormat($sheet_size);
-	$page_w = max($pf[0],$pf[1]) *(25.4/72);   // x
-	$page_h = min($pf[0],$pf[1]) *(25.4/72);   // y
-	$bleed_x = 0;
-	$bleed_y = 0;
+	// Landscape dimensions and centred trim area, all in millimetres.
+	$page_w = $format['height'];
+	$page_h = $format['width'];
+	$base_page_w = $trim['height'];
+	$base_page_h = $trim['width'];
+	$bleed_x = ($page_w - $base_page_w) / 2;
+	$bleed_y = ($page_h - $base_page_h) / 2;
 
-
-	// find the base sheet size
-	if (strpos($sheet_size, "SR") !== false || strpos($sheet_size, "R") !== false) {
-		$base_size = substr($sheet_size,-2);
-	} else {
-		$base_size = $sheet_size;
-	}
-
-	// and populate the base sheet dimensions
-	$base_page_w = max(TCPDF_STATIC::$page_formats[$base_size][0], TCPDF_STATIC::$page_formats[$base_size][1]) *(25.4/72);
-	$base_page_h = min(TCPDF_STATIC::$page_formats[$base_size][0], TCPDF_STATIC::$page_formats[$base_size][1]) *(25.4/72);
-
-
-	// for SRx and Rx sheets add crop marks and color bars
-	If (strpos($sheet_size, "SR") !== false || strpos($sheet_size, "R") !== false) {
-		$bleed_x = ($page_w - $base_page_w)/2;
-		$bleed_y = ($page_h - $base_page_h)/2;
+	// Oversized RA/SRA sheets have crop marks and colour registration bars.
+	if ($sheet_size !== $format['trim']) {
 		// Crop Marks
 		$pdf->cropMark($bleed_x, $bleed_y, 10, 10, 'TL');
 		$pdf->cropMark($page_w - $bleed_x, $bleed_y, 10, 10, 'TR');
@@ -254,7 +232,7 @@ function create_poster($fw_title, $sheet_size, $variant = '')
 	$members = count($result);
 	$y = $pdf->GetY();
 
-	// A1/RA1/SRA1 grids are sized against both available page width and
+	// A0/A1-family grids are sized against both available page width and
 	// remaining height. This also supports 1–10 members without zero division
 	// or huge portraits extending beyond the bottom of the page.
 	try {

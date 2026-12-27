@@ -23,24 +23,17 @@ function release_a_assert($condition, $message) {
 }
 
 /** Minimal TCPDF seam: captures real create_poster() positioning and SQL. */
-class TCPDF_STATIC {
-    public static $page_formats = [
-        'A1' => [1683.780, 2383.937],
-        'RA1' => [1729.134, 2437.795],
-        'SRA1' => [1814.173, 2551.181],
-    ];
-    public static function getPageSizeFromFormat($size) {
-        if (!isset(self::$page_formats[$size])) {
-            throw new RuntimeException('Unknown paper size');
-        }
-        return self::$page_formats[$size];
-    }
-}
 class TCPDF {
     public static $instance;
     public $images = [];
     public $output_called = false;
-    public function __construct(...$args) { self::$instance = $this; }
+    public $constructor_args;
+    public $crop_marks = [];
+    public $output_args;
+    public function __construct(...$args) {
+        self::$instance = $this;
+        $this->constructor_args = $args;
+    }
     public function __call($name, $args) {
         switch (strtolower($name)) {
             case 'gety': return 80.0;
@@ -50,7 +43,11 @@ class TCPDF {
                 $this->images[] = ['x' => $args[1], 'y' => $args[2],
                     'width' => $args[3], 'height' => $args[4]];
                 return null;
+            case 'cropmark':
+                $this->crop_marks[] = [$args[0], $args[1], $args[4]];
+                return null;
             case 'output':
+                $this->output_args = $args;
                 $this->output_called = true;
                 return null;
             default: return null;
@@ -181,7 +178,26 @@ try {
 
 // Use the actual PDF entry point with fake TCPDF, rather than testing only the
 // mathematical helper. Real PDF photos remain a staging/production check.
-foreach ([1, 7, 10, 11, 160] as $members) {
+$expected_formats = [
+    'A0' => [841, 1189, 841, 1189],
+    'RA0' => [860, 1220, 841, 1189],
+    'SRA0' => [900, 1280, 841, 1189],
+    'A1' => [594, 841, 594, 841],
+    'RA1' => [610, 860, 594, 841],
+    'SRA1' => [640, 900, 594, 841],
+];
+release_a_assert(array_keys(facewall_poster_formats()) === array_keys($expected_formats),
+    'Poster format catalog has unexpected sizes');
+foreach ([null, [], 'A2', 'A0!', ''] as $invalid) {
+    release_a_assert(!facewall_poster_format_is_supported($invalid), 'Invalid format was accepted');
+    try {
+        create_poster('', $invalid);
+        throw new LogicException('Invalid poster generation was allowed');
+    } catch (RuntimeException $error) {
+        release_a_assert($error->getMessage() === 'Invalid FaceWall poster size.', 'Unexpected error');
+    }
+}
+foreach ([1, 7, 10, 11, 160, 182, 300] as $members) {
     $rows = [];
     for ($i = 1; $i <= $members; $i++) {
         $rows[] = (object) [
@@ -190,8 +206,22 @@ foreach ([1, 7, 10, 11, 160] as $members) {
         ];
     }
     $wpdb->rows = $rows;
-    foreach (['A1','RA1','SRA1'] as $size) {
+    foreach ($expected_formats as $size => [$short, $long, $trim_short, $trim_long]) {
         create_poster('', $size);
+        $pdf = TCPDF::$instance;
+        $bleed_x = ($long - $trim_long) / 2;
+        $bleed_y = ($short - $trim_short) / 2;
+        release_a_assert(array_slice($pdf->constructor_args, 0, 3) === ['L', 'mm', [$short, $long]],
+            'Incorrect landscape paper dimensions for ' . $size);
+        $expected_marks = $bleed_x > 0 ? [
+            [$bleed_x, $bleed_y, 'TL'],
+            [$long - $bleed_x, $bleed_y, 'TR'],
+            [$bleed_x, $short - $bleed_y, 'BL'],
+            [$long - $bleed_x, $short - $bleed_y, 'BR'],
+        ] : [];
+        release_a_assert($pdf->crop_marks == $expected_marks, 'Incorrect crop marks for ' . $size);
+        release_a_assert($pdf->output_args === [date('Y') . '-BEC_Membership_Poster_' . $size . '.pdf', 'D'],
+            'Poster must be downloaded, not persisted, with its format in the filename');
         release_a_assert(TCPDF::$instance->output_called &&
             count(TCPDF::$instance->images) === $members,
             'PDF poster did not render exactly one photo per member: ' . $size);
@@ -203,6 +233,11 @@ foreach ([1, 7, 10, 11, 160] as $members) {
             release_a_assert(is_finite($image['width']) && is_finite($image['height']) &&
                 $image['width'] > 0 && $image['height'] > 0,
                 'PDF image dimensions invalid');
+            release_a_assert($image['x'] >= $bleed_x + PDF_MARGIN_LEFT - 0.001 &&
+                $image['x'] + $image['width'] <= $long - $bleed_x - PDF_MARGIN_RIGHT + 0.001 &&
+                $image['y'] >= 80.0 &&
+                $image['y'] + $image['height'] <= $short - $bleed_y - PDF_MARGIN_BOTTOM - 5 + 0.001,
+                'Member image outside printable trim area for ' . $size);
         }
     }
 }

@@ -1,9 +1,28 @@
 <?php
 /**
- * Deterministic A1-family poster grid measurements, in TCPDF millimetres.
+ * Deterministic A0/A1-family poster grid measurements, in TCPDF millimetres.
  * No database, TCPDF or WordPress side effects; test separately from PDF I/O.
  */
 defined('ABSPATH') || exit;
+
+/**
+ * Supported landscape sheet formats, in millimetres (short side, long side).
+ * RA/SRA sheets are trimmed to their corresponding ISO A-series size.
+ */
+function facewall_poster_formats() {
+    return [
+        'A0'   => ['width' => 841, 'height' => 1189, 'trim' => 'A0'],
+        'RA0'  => ['width' => 860, 'height' => 1220, 'trim' => 'A0'],
+        'SRA0' => ['width' => 900, 'height' => 1280, 'trim' => 'A0'],
+        'A1'   => ['width' => 594, 'height' => 841, 'trim' => 'A1'],
+        'RA1'  => ['width' => 610, 'height' => 860, 'trim' => 'A1'],
+        'SRA1' => ['width' => 640, 'height' => 900, 'trim' => 'A1'],
+    ];
+}
+
+function facewall_poster_format_is_supported($size) {
+    return is_string($size) && isset(facewall_poster_formats()[$size]);
+}
 
 function facewall_poster_grid_layout($members, $page_width, $usable_height, $margin_left, $margin_right) {
     $members = (int) $members;

@@ -52,6 +52,25 @@ function remove_submenu_page($menu_slug, $submenu_slug) {
     }
     return false;
 }
+$GLOBALS['test_admin'] = true;
+$GLOBALS['test_nonce_valid'] = true;
+function current_user_can($cap) { return $GLOBALS['test_admin'] && $cap === 'manage_options'; }
+function wp_die($message) { throw new RuntimeException($message); }
+function esc_html($text) { return htmlspecialchars((string) $text, ENT_QUOTES, 'UTF-8'); }
+function esc_url($text) { return esc_html($text); }
+function admin_url($path) { return 'https://example.test/wp-admin/' . $path; }
+function add_query_arg($args, $url) { return $url . '?' . http_build_query($args); }
+function wp_nonce_url($url, $action) {
+    if ($action !== 'facewall_download_poster') { throw new RuntimeException('Unexpected nonce action'); }
+    return $url . '&_wpnonce=test-nonce';
+}
+function check_admin_referer($action) {
+    if ($action !== 'facewall_download_poster' || !$GLOBALS['test_nonce_valid']) {
+        wp_die('Invalid nonce');
+    }
+}
+function wp_unslash($value) { return stripslashes($value); }
+
 function assert_admin_menu($condition, $message) {
     if (!$condition) { throw new RuntimeException($message); }
 }
@@ -78,9 +97,9 @@ assert_admin_menu(function_exists($parent['callback']), 'The parent dashboard ca
 $submenus = array_values($GLOBALS['test_submenus']['facewall_plugin'] ?? []);
 $slugs = array_column($submenus, 'slug');
 $titles = array_column($submenus, 'title');
-assert_admin_menu($slugs === ['facewall_diagnostics', 'facewall_photo_repair', 'facewall_shortcodes'],
-    'Only Diagnostics, Photo Repair and Shortcodes should remain: ' . implode(', ', $slugs));
-assert_admin_menu($titles === ['Diagnostics', 'Photo Repair', 'Shortcodes'],
+assert_admin_menu($slugs === ['facewall_diagnostics', 'facewall_photo_repair', 'facewall_shortcodes', 'facewall_posters'],
+    'Expected Diagnostics, Photo Repair, Shortcodes and Posters: ' . implode(', ', $slugs));
+assert_admin_menu($titles === ['Diagnostics', 'Photo Repair', 'Shortcodes', 'Posters'],
     'The visible submenu labels are incorrect: ' . implode(', ', $titles));
 
 foreach ($submenus as $item) {
@@ -94,11 +113,47 @@ assert_admin_menu(!in_array('facewall_plugin', $slugs, true),
 foreach (['poster', 'poster_RA1', 'poster_SRA1'] as $removed) {
     assert_admin_menu(!in_array($removed, $slugs, true), 'Obsolete poster menu is still visible: ' . $removed);
 }
-// Hiding poster navigation must not remove the existing administrator-only
-// handler. This is a navigation change, not a PDF or privacy rewrite.
+// Native poster navigation must retain the protected download handler.
 assert_admin_menu(isset($GLOBALS['test_actions']['admin_post_facewall_download_poster']),
     'Poster download endpoint was unexpectedly removed');
 assert_admin_menu(function_exists('facewall_handle_poster_download'),
     'Existing protected poster download handler disappeared');
+
+assert_admin_menu(!isset($GLOBALS['test_actions']['admin_post_nopriv_facewall_download_poster']),
+    'Public poster endpoint must not be registered');
+ob_start();
+facewall_admin_posters_page();
+$html = ob_get_clean();
+foreach (['A0', 'RA0', 'SRA0', 'A1', 'RA1', 'SRA1'] as $size) {
+    assert_admin_menu(strpos($html, 'size=' . $size . '&amp;_wpnonce=test-nonce') !== false &&
+        strpos($html, 'Download ' . $size . ' PDF') !== false,
+        'Missing nonce-protected download for ' . $size);
+}
+assert_admin_menu(substr_count($html, 'action=facewall_download_poster') === 6,
+    'Expected exactly six protected poster links');
+
+function assert_poster_rejected($callback, $expected) {
+    try {
+        $callback();
+    } catch (RuntimeException $error) {
+        assert_admin_menu($error->getMessage() === $expected, 'Unexpected error: ' . $error->getMessage());
+        return;
+    }
+    throw new RuntimeException('Expected poster request rejection: ' . $expected);
+}
+$_GET = ['size' => 'A0'];
+$GLOBALS['test_admin'] = false;
+assert_poster_rejected('facewall_admin_posters_page', 'You do not have permission to download this poster.');
+assert_poster_rejected('facewall_handle_poster_download', 'You do not have permission to download this poster.');
+$GLOBALS['test_admin'] = true;
+$GLOBALS['test_nonce_valid'] = false;
+assert_poster_rejected('facewall_handle_poster_download', 'Invalid nonce');
+$GLOBALS['test_nonce_valid'] = true;
+foreach (['A2', 'A0!', ['A0'], ''] as $invalid) {
+    $_GET = ['size' => $invalid];
+    assert_poster_rejected('facewall_handle_poster_download', 'Invalid FaceWall poster size.');
+}
+$_GET = [];
+assert_poster_rejected('facewall_handle_poster_download', 'Invalid FaceWall poster size.');
 
 echo "FaceWall administrator menu regression checks passed.\n";
