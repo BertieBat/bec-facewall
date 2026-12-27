@@ -3,7 +3,7 @@
    Plugin Name: BEC FaceWall
    Plugin URI: https://github.com/BertieBat/bec-facewall 
    description: Displays a custom grid facewall of active members from a CiviCRM database on Wordpress
-   Version: 1.1.18
+   Version: 1.1.19
    Author: Henry Bennett
    Author URI: https://github.com/speleo
    
@@ -130,6 +130,22 @@ function facewall_posters_page_no_cache() {
 }
 add_action('template_redirect', 'facewall_posters_page_no_cache');
 
+/**
+ * Decorative, schematic poster thumbnail: no member photographs, requests,
+ * images from the database or additional PDF generation.
+ */
+function facewall_poster_preview($has_crop_marks) {
+    $html = '<div class="facewall-poster-preview" aria-hidden="true">'
+        . '<span class="facewall-preview-title"></span>'
+        . '<div class="facewall-preview-grid">' . str_repeat('<span></span>', 112) . '</div>';
+    if ($has_crop_marks) {
+        foreach (['tl', 'tr', 'bl', 'br'] as $corner) {
+            $html .= '<span class="facewall-preview-crop facewall-preview-crop-' . $corner . '"></span>';
+        }
+    }
+    return $html . '</div>';
+}
+
 function facewall_posters_shortcode() {
     facewall_posters_no_cache();
     if (!facewall_can_download_poster()) {
@@ -138,23 +154,28 @@ function facewall_posters_shortcode() {
     }
 
     $html = '<div class="facewall-display facewall-posters">'
-        . '<p>Download a landscape membership poster. RA and SRA formats include crop marks for trimming.</p>';
+        . '<p class="facewall-poster-intro">Download a landscape membership poster. RA and SRA formats include crop marks for trimming.</p>'
+        . '<div class="facewall-poster-panel">';
     $formats = facewall_poster_formats();
     foreach (['A0', 'A1'] as $family) {
-        $html .= '<h2>' . esc_html($family) . ' posters</h2><div class="facewall-poster-grid">';
+        $html .= '<h2 class="facewall-poster-section-title">' . esc_html($family) . ' posters</h2><div class="facewall-poster-grid">';
         foreach ($formats as $size => $format) {
             if ($format['trim'] !== $family) {
                 continue;
             }
-            $html .= '<div class="facewall-poster-card"><h3>' . esc_html($size) . '</h3><p>'
-                . esc_html($format['height'] . ' × ' . $format['width'] . ' mm') . '</p><p>'
+            $html .= '<div class="facewall-poster-card">' . facewall_poster_preview($size !== $family)
+                . '<h3 class="facewall-poster-format">' . esc_html($size) . '</h3>'
+                . '<p class="facewall-poster-dimensions">'
+                . esc_html($format['height'] . ' × ' . $format['width'] . ' mm') . '</p>'
+                . '<p class="facewall-poster-trim">'
                 . esc_html($size === $family ? 'Standard paper' : 'With crop marks')
                 . '</p><a class="facewall-poster-download" href="' . esc_url(facewall_poster_download_url($size))
-                . '">Download ' . esc_html($size) . ' PDF</a></div>';
+                . '" aria-label="Download ' . esc_html($size) . ' PDF">'
+                . '<span class="facewall-poster-download-icon" aria-hidden="true"></span>Download PDF</a></div>';
         }
         $html .= '</div>';
     }
-    return $html . '</div>';
+    return $html . '</div></div>';
 }
 
 function facewall_admin_posters_page() {

@@ -205,8 +205,18 @@ function assert_frontend_links($expected) {
     assert_admin_menu($echoed === '', 'Shortcode must return markup, not echo or generate PDFs');
     assert_admin_menu(substr_count($html, 'action=facewall_download_poster') === $expected,
         'Incorrect number of frontend download links');
+    assert_admin_menu(substr_count($html, 'class="facewall-poster-preview"') === $expected,
+        'Expected one decorative preview per authorized download');
     if ($expected === 6) {
+        assert_admin_menu(substr_count($html, 'class="facewall-preview-crop ') === 16,
+            'Only the four RA/SRA previews should include four crop marks each');
+        assert_admin_menu(substr_count($html, 'class="facewall-poster-section-title"') === 2,
+            'A0 and A1 section headings missing');
+        assert_admin_menu(substr_count($html, 'aria-hidden="true"') === 12,
+            'Decorative preview and download icons should be hidden from assistive technology');
         foreach (['A0','RA0','SRA0','A1','RA1','SRA1'] as $size) {
+            assert_admin_menu(strpos($html, 'aria-label="Download ' . $size . ' PDF"') !== false,
+                'Each download link needs a format-specific accessible label');
             assert_admin_menu(strpos($html, 'size=' . $size . '&amp;_wpnonce=test-nonce') !== false,
                 'Missing protected frontend download: ' . $size);
         }

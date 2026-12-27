@@ -128,6 +128,16 @@ assert_shortcodes(strpos($css, 'visibility: hidden;') !== false &&
     strpos($css, '.item-image:focus-within') !== false,
     'Base FaceWall CSS must hide history normally and reveal it on focus/hover');
 
+// The poster tile typography is deliberately explicit to resist large theme headings.
+assert_shortcodes(preg_match('/\\.facewall-poster-section-title\\s*\\{[^}]*font:\\s*600 18px/s', $css) === 1 &&
+    preg_match('/\\.facewall-poster-format\\s*\\{[^}]*font:\\s*600 18px/s', $css) === 1,
+    'Poster heading typography must match the compact design');
+assert_shortcodes(preg_match('/\\.facewall-poster-preview\\s*\\{[^}]*aspect-ratio:\\s*1\\.414/s', $css) === 1 &&
+    preg_match('/\\.facewall-poster-download\\s*\\{[^}]*width:\\s*100%/s', $css) === 1 &&
+    strpos($css, 'grid-template-columns: repeat(14,') !== false &&
+    strpos($css, 'grid-template-rows: repeat(8,') !== false,
+    'Poster preview and equal-width download buttons must retain their layout');
+
 // Every top-level selector and every selector nested in @media must begin
 // within FaceWall's own namespace. Never target the website theme.
 preg_match_all('/(?:^|})\s*([^{}]+)\{/m', $css, $rules);
