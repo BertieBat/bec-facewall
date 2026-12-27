@@ -4,6 +4,7 @@ defined('ABSPATH') || exit;
 require_once __DIR__ . '/includes/security.php';
 require_once __DIR__ . '/includes/calendar.php';
 require_once __DIR__ . '/includes/poster-layout.php';
+require_once __DIR__ . '/includes/poster-access.php';
 /**
  * Create a Poster of all BEC members
  * 
@@ -20,6 +21,15 @@ require_once __DIR__ . '/includes/poster-layout.php';
 function create_poster($fw_title, $sheet_size, $variant = '')
 {
 	if (!function_exists('current_user_can') || !current_user_can('manage_options')) {
+		wp_die('You do not have permission to create FaceWall posters.');
+	}
+	return facewall_generate_poster_pdf($fw_title, $sheet_size, $variant);
+}
+
+/** Called by the nonce-verified download handler or the administrator-only legacy entry. */
+function facewall_generate_poster_pdf($fw_title, $sheet_size, $variant = '')
+{
+	if (!facewall_can_download_poster()) {
 		wp_die('You do not have permission to create FaceWall posters.');
 	}
 	if (!facewall_poster_format_is_supported($sheet_size)) {

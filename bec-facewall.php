@@ -3,7 +3,7 @@
    Plugin Name: BEC FaceWall
    Plugin URI: https://github.com/BertieBat/bec-facewall 
    description: Displays a custom grid facewall of active members from a CiviCRM database on Wordpress
-   Version: 1.1.17
+   Version: 1.1.18
    Author: Henry Bennett
    Author URI: https://github.com/speleo
    
@@ -56,6 +56,7 @@ add_action( 'facewall_cron', 'modify_database_table_cron_job' );
 
 function shortcode_init(){
 	add_shortcode('facewall','facewall_render_shortcode');
+	add_shortcode('facewall_posters', 'facewall_posters_shortcode');
 }
 add_action('init', 'shortcode_init');
 
@@ -91,7 +92,7 @@ function admin_current_list(){
 }
 
 /**
- * Display an administrator-only link. Stream the PDF from admin-post.php before
+ * Display a protected download link. Stream the PDF from admin-post.php before
  * any wp-admin HTML headers are sent, with a nonce to prevent CSRF.
  */
 function facewall_poster_download_url($sheet_size) {
@@ -102,6 +103,58 @@ function facewall_poster_download_url($sheet_size) {
         ], admin_url('admin-post.php')),
         'facewall_download_poster'
     );
+}
+
+/**
+ * The shortcode contains user-specific nonce URLs. Avoid shared caching.
+ * The template hook runs before headers on ordinary shortcode pages; the
+ * shortcode also marks its response for page builders and other placements.
+ */
+function facewall_posters_no_cache() {
+    if (!defined('DONOTCACHEPAGE')) {
+        define('DONOTCACHEPAGE', true);
+    }
+    if (!headers_sent()) {
+        nocache_headers();
+    }
+}
+
+function facewall_posters_page_no_cache() {
+    if (!is_singular()) {
+        return;
+    }
+    $post = get_queried_object();
+    if ($post instanceof WP_Post && has_shortcode($post->post_content, 'facewall_posters')) {
+        facewall_posters_no_cache();
+    }
+}
+add_action('template_redirect', 'facewall_posters_page_no_cache');
+
+function facewall_posters_shortcode() {
+    facewall_posters_no_cache();
+    if (!facewall_can_download_poster()) {
+        return '<p>Poster downloads are available to current BEC members and administrators. '
+            . 'Please sign in with your linked BEC account.</p>';
+    }
+
+    $html = '<div class="facewall-display facewall-posters">'
+        . '<p>Download a landscape membership poster. RA and SRA formats include crop marks for trimming.</p>';
+    $formats = facewall_poster_formats();
+    foreach (['A0', 'A1'] as $family) {
+        $html .= '<h2>' . esc_html($family) . ' posters</h2><div class="facewall-poster-grid">';
+        foreach ($formats as $size => $format) {
+            if ($format['trim'] !== $family) {
+                continue;
+            }
+            $html .= '<div class="facewall-poster-card"><h3>' . esc_html($size) . '</h3><p>'
+                . esc_html($format['height'] . ' × ' . $format['width'] . ' mm') . '</p><p>'
+                . esc_html($size === $family ? 'Standard paper' : 'With crop marks')
+                . '</p><a class="facewall-poster-download" href="' . esc_url(facewall_poster_download_url($size))
+                . '">Download ' . esc_html($size) . ' PDF</a></div>';
+        }
+        $html .= '</div>';
+    }
+    return $html . '</div>';
 }
 
 function facewall_admin_posters_page() {
@@ -149,7 +202,7 @@ function admin_poster_SRA1() {
 }
 
 function facewall_handle_poster_download() {
-    if (!current_user_can('manage_options')) {
+    if (!facewall_can_download_poster()) {
         wp_die('You do not have permission to download this poster.');
     }
     check_admin_referer('facewall_download_poster');
@@ -158,7 +211,7 @@ function facewall_handle_poster_download() {
     if (!facewall_poster_format_is_supported($size)) {
         wp_die('Invalid FaceWall poster size.');
     }
-    create_poster('', $size);
+    facewall_generate_poster_pdf('', $size);
     exit;
 }
 add_action('admin_post_facewall_download_poster', 'facewall_handle_poster_download');

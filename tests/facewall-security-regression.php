@@ -164,8 +164,9 @@ $poster_source = file_get_contents(dirname(__DIR__) . '/poster.php');
 $cron_source = file_get_contents(dirname(__DIR__) . '/bec-facewall.php');
 if (strpos($cron_source, "admin_post_facewall_download_poster") === false ||
     strpos($cron_source, "check_admin_referer('facewall_download_poster')") === false ||
-    strpos($cron_source, "current_user_can('manage_options')") === false) {
-    fail_test('PDF downloads must use a nonce-protected administrator-only endpoint');
+    strpos($cron_source, "facewall_can_download_poster()") === false ||
+    strpos($cron_source, "admin_post_nopriv_facewall_download_poster") !== false) {
+    fail_test('PDF downloads must use a nonce-protected member/administrator endpoint');
 }
 
 $historical_source = file_get_contents(dirname(__DIR__) . '/membership_list.php');

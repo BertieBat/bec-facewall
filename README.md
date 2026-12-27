@@ -19,9 +19,21 @@ For operational guidance see [MAINTENANCE.md](MAINTENANCE.md).
   read-only poster audit reports how many eligible members have full-size or
   small cached photos, missing caches with originals available, or missing
   original CiviCRM files/references.
-- **BEC FaceWall → Posters** — download landscape A0, RA0, SRA0, A1, RA1 and SRA1 membership PDFs using the administrator-only nonce-protected handler. RA/SRA sheets include crop marks for the matching A-series trim size. The old individual poster/preview menu entries remain retired.
+- **BEC FaceWall → Posters** — download landscape A0, RA0, SRA0, A1, RA1 and SRA1 membership PDFs using the nonce-protected handler (the admin screen is administrator-only). RA/SRA sheets include crop marks for the matching A-series trim size. The old individual poster/preview menu entries remain retired.
 
 Public shortcode rendering never rebuilds membership data or creates files.
+
+## Frontend poster page
+
+Edit the existing Create Poster page and replace its old content with a
+WordPress Shortcode block containing `[facewall_posters]`. It displays all
+six landscape download options, without generating a PDF on page load.
+Downloads require an administrator or a logged-in WordPress account mapped
+to an eligible current BEC contact (membership types 1–7, statuses 1–3;
+not a test, deceased or deleted contact). No anonymous endpoint exists.
+Exclude this page from shared WordPress/CDN caching because download URLs
+contain user-specific nonces. After verifying both member and admin access,
+disable the legacy WPCode snippets and retire the six intermediate pages.
 
 ## Public shortcode reference
 

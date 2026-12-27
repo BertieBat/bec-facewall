@@ -15,7 +15,14 @@ function wp_date($format) {
     if ($format !== 'Y-m-d') { throw new RuntimeException('Unexpected wp_date format'); }
     return $GLOBALS['test_local_day'];
 }
-function current_user_can($cap) { return $cap === 'manage_options'; }
+$GLOBALS['test_admin'] = true;
+$GLOBALS['test_member'] = false;
+function current_user_can($cap) { return $GLOBALS['test_admin'] && $cap === 'manage_options'; }
+function get_current_user_id() { return 42; }
+function civicrm_initialize() {}
+class CRM_Core_BAO_UFMatch {
+    public static function getContactId($id) { return $id === 42 ? 123 : 0; }
+}
 function wp_die($message) { throw new RuntimeException($message); }
 
 function release_a_assert($condition, $message) {
@@ -64,6 +71,10 @@ class FacewallReleaseADatabase {
             $sql = substr_replace($sql, (string) (int) $value, $p, 2);
         }
         return $sql;
+    }
+    public function get_var($sql) {
+        release_a_assert(strpos($sql, 'c.id = 123') !== false, 'Wrong contact for member access');
+        return $GLOBALS['test_member'] ? '1' : null;
     }
     public function get_results($sql) {
         $this->last_query = $sql;
@@ -242,4 +253,22 @@ foreach ([1, 7, 10, 11, 160, 182, 300] as $members) {
     }
 }
 
+// The nonce-protected frontend handler calls this same renderer. Exercise
+// it without administrator privileges using the mapped current member.
+$GLOBALS['test_admin'] = false;
+$GLOBALS['test_member'] = true;
+foreach (array_keys($expected_formats) as $size) {
+    facewall_generate_poster_pdf('', $size);
+    release_a_assert(TCPDF::$instance->output_called &&
+        count(TCPDF::$instance->images) === count($wpdb->rows),
+        'Member PDF rendering failed for ' . $size);
+}
+$GLOBALS['test_member'] = false;
+try {
+    facewall_generate_poster_pdf('', 'A0');
+    throw new LogicException('Non-member PDF rendering was allowed');
+} catch (RuntimeException $error) {
+    release_a_assert($error->getMessage() === 'You do not have permission to create FaceWall posters.',
+        'Unexpected denied renderer response');
+}
 echo "FaceWall Release A calendar, eligibility boundary and PDF layout regressions passed.\n";

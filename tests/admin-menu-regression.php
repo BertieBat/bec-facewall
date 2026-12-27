@@ -54,6 +54,42 @@ function remove_submenu_page($menu_slug, $submenu_slug) {
 }
 $GLOBALS['test_admin'] = true;
 $GLOBALS['test_nonce_valid'] = true;
+$GLOBALS['test_user_id'] = 0;
+$GLOBALS['test_contact_id'] = 0;
+$GLOBALS['test_eligible'] = false;
+$GLOBALS['test_civi_failure'] = false;
+$GLOBALS['test_registered_shortcodes'] = [];
+function add_shortcode($tag, $callback) { $GLOBALS['test_registered_shortcodes'][$tag] = $callback; }
+function get_current_user_id() { return $GLOBALS['test_user_id']; }
+function civicrm_initialize() {
+    if ($GLOBALS['test_civi_failure']) { throw new RuntimeException('CiviCRM unavailable'); }
+}
+class CRM_Core_BAO_UFMatch {
+    public static function getContactId($user_id) {
+        if ($user_id !== $GLOBALS['test_user_id']) { throw new RuntimeException('Wrong WordPress account'); }
+        return $GLOBALS['test_contact_id'];
+    }
+}
+class FacewallPosterAccessTestDB {
+    public $lookups = 0;
+    public function prepare($sql, $contact) {
+        if ($contact !== $GLOBALS['test_contact_id'] ||
+            strpos($sql, 'mem.membership_type_id BETWEEN 1 AND 7') === false ||
+            strpos($sql, 'mem.status_id BETWEEN 1 AND 3') === false ||
+            strpos($sql, 'mem.is_test = 0') === false ||
+            strpos($sql, 'c.is_deleted = 0') === false ||
+            strpos($sql, 'c.is_deceased = 0') === false) {
+            throw new LogicException('Incorrect eligibility query');
+        }
+        return $sql;
+    }
+    public function get_var($sql) {
+        ++$this->lookups;
+        return $GLOBALS['test_eligible'] ? '1' : null;
+    }
+}
+$GLOBALS['wpdb'] = new FacewallPosterAccessTestDB();
+function nocache_headers() {}
 function current_user_can($cap) { return $GLOBALS['test_admin'] && $cap === 'manage_options'; }
 function wp_die($message) { throw new RuntimeException($message); }
 function esc_html($text) { return htmlspecialchars((string) $text, ENT_QUOTES, 'UTF-8'); }
@@ -156,4 +192,53 @@ foreach (['A2', 'A0!', ['A0'], ''] as $invalid) {
 $_GET = [];
 assert_poster_rejected('facewall_handle_poster_download', 'Invalid FaceWall poster size.');
 
-echo "FaceWall administrator menu regression checks passed.\n";
+// Frontend shortcode registration and protected rendering.
+shortcode_init();
+assert_admin_menu(($GLOBALS['test_registered_shortcodes']['facewall_posters'] ?? '') === 'facewall_posters_shortcode',
+    'Frontend poster shortcode was not registered');
+assert_admin_menu(isset($GLOBALS['test_actions']['template_redirect']), 'Cache guard was not registered');
+
+function assert_frontend_links($expected) {
+    ob_start();
+    $html = facewall_posters_shortcode();
+    $echoed = ob_get_clean();
+    assert_admin_menu($echoed === '', 'Shortcode must return markup, not echo or generate PDFs');
+    assert_admin_menu(substr_count($html, 'action=facewall_download_poster') === $expected,
+        'Incorrect number of frontend download links');
+    if ($expected === 6) {
+        foreach (['A0','RA0','SRA0','A1','RA1','SRA1'] as $size) {
+            assert_admin_menu(strpos($html, 'size=' . $size . '&amp;_wpnonce=test-nonce') !== false,
+                'Missing protected frontend download: ' . $size);
+        }
+    }
+}
+assert_frontend_links(6); // administrator
+assert_admin_menu(defined('DONOTCACHEPAGE') && DONOTCACHEPAGE, 'Shortcode did not disable shared caching');
+$GLOBALS['test_admin'] = false;
+$_GET = ['size' => 'A0'];
+assert_frontend_links(0); // anonymous
+assert_poster_rejected('facewall_handle_poster_download', 'You do not have permission to download this poster.');
+assert_admin_menu($GLOBALS['wpdb']->lookups === 0, 'Anonymous request queried membership data');
+$GLOBALS['test_user_id'] = 42;
+assert_frontend_links(0); // logged in but unmapped
+assert_poster_rejected('facewall_handle_poster_download', 'You do not have permission to download this poster.');
+$GLOBALS['test_contact_id'] = 123;
+assert_frontend_links(0); // linked non-member or expired member
+assert_poster_rejected('facewall_handle_poster_download', 'You do not have permission to download this poster.');
+$GLOBALS['test_eligible'] = true;
+assert_frontend_links(6);
+assert_poster_rejected('facewall_admin_posters_page', 'You do not have permission to download this poster.');
+assert_poster_rejected(function () { create_poster('', 'A0'); }, 'You do not have permission to create FaceWall posters.');
+$GLOBALS['test_nonce_valid'] = false;
+assert_poster_rejected('facewall_handle_poster_download', 'Invalid nonce');
+$GLOBALS['test_nonce_valid'] = true;
+$_GET = ['size' => 'A2'];
+assert_poster_rejected('facewall_handle_poster_download', 'Invalid FaceWall poster size.');
+$_GET = ['size' => 'A0'];
+// With no TCPDF present the allowed request reaches the renderer and stops there.
+assert_poster_rejected('facewall_handle_poster_download', 'PDF generation is unavailable (TCPDF not loaded).');
+$GLOBALS['test_civi_failure'] = true;
+assert_frontend_links(0);
+assert_poster_rejected('facewall_handle_poster_download', 'You do not have permission to download this poster.');
+
+echo "FaceWall administrator menu and frontend poster access regression checks passed.\n";
